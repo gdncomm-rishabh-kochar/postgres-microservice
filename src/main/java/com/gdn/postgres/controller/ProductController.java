@@ -10,6 +10,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -48,7 +49,7 @@ public class ProductController {
     public ResponseEntity<ProductResponse> createProductWithImage(
             @RequestPart("product") @Valid ProductRequest request,
             @RequestPart(value = "image", required = false) MultipartFile image) {
-        ProductResponse response = productService.create(request);
+        ProductResponse response = productService.createWithImage(request, image);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
@@ -63,8 +64,16 @@ public class ProductController {
     public ResponseEntity<ProductResponse> updateProductWithImage(
             @PathVariable Long id,
             @RequestPart("product") @Valid ProductRequest request,
-            @RequestPart(value = "image", required = false) MultipartFile image) {
-        return ResponseEntity.ok(productService.update(id, request));
+            @RequestPart(value = "image") MultipartFile image) {
+        ProductResponse response = productService.updateWithImage(id, request, image);
+        return ResponseEntity.ok(response);
+    }
+
+    @PatchMapping(path = "/{id}/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ProductResponse> updateProductImage(
+            @PathVariable Long id,
+            @RequestPart("image") MultipartFile image) {
+        return ResponseEntity.ok(productService.replaceImage(id, image));
     }
 
     @DeleteMapping("/{id}")
