@@ -40,6 +40,7 @@ public class ProductServiceImpl implements ProductService {
     @Transactional(readOnly = true)
     @Cacheable(cacheNames = "productList", key = "'all'")
     public List<ProductResponse> findAll() {
+        log.info("CACHE MISS — findAll() hitting database");
         return productRepository.findAll().stream()
                 .map(this::toResponse)
                 .collect(Collectors.toList());
@@ -49,6 +50,7 @@ public class ProductServiceImpl implements ProductService {
     @Transactional(readOnly = true)
     @Cacheable(cacheNames = "productById", key = "#id")
     public ProductResponse findById(Long id) {
+        log.info("CACHE MISS — findById({}) hitting database", id);
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + id));
         return toResponse(product);

@@ -1,23 +1,31 @@
 package com.gdn.postgres.service.kafka;
 
 import com.gdn.postgres.dto.event.ProductCreatedEvent;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 
 @Component
-@RequiredArgsConstructor
 @Slf4j
 public class ProductEventPublisher {
 
-    private final KafkaTemplate<String, Object> kafkaTemplate;
+    @Autowired(required = false)
+    private KafkaTemplate<String, Object> kafkaTemplate;
 
-    @Value("${kafka.topic.product-created}")
+    @Value("${kafka.topic.product-created:product-created}")
     private String topic;
 
+    @Value("${kafka.enabled:true}")
+    private boolean enabled;
+
     public void publishProductCreated(ProductCreatedEvent event) {
+        if (!enabled || kafkaTemplate == null) {
+            log.warn("Kafka is disabled -- skipping product-created event for id={}", event.getId());
+            return;
+        }
+
         kafkaTemplate.send(topic, String.valueOf(event.getId()), event)
                 .whenComplete((result, ex) -> {
                     if (ex != null) {

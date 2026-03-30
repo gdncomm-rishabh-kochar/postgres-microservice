@@ -1,10 +1,15 @@
 package com.gdn.postgres.config;
 
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import io.lettuce.core.ClientOptions;
+import io.lettuce.core.SocketOptions;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.data.redis.LettuceClientConfigurationBuilderCustomizer;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -26,14 +31,36 @@ public class RedisCacheConfig {
     private Duration timeToLive;
 
     @Bean
-    public RedisCacheManager redisCacheManager(RedisConnectionFactory connectionFactory, ObjectMapper objectMapper) {
-        // Keep Java time fields like Instant readable/stable in cache payloads
-        ObjectMapper redisObjectMapper = objectMapper.copy()
-                .registerModule(new JavaTimeModule())
-                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+    public LettuceClientConfigurationBuilderCustomizer lettuceKeepAlive() {
+        return builder -> builder.clientOptions(
+                ClientOptions.builder()
+                        .socketOptions(SocketOptions.builder()
+                                .keepAlive(SocketOptions.KeepAliveOptions.builder()
+                                        .enable()
+                                        .idle(Duration.ofSeconds(15))
+                                        .interval(Duration.ofSeconds(5))
+                                        .count(3)
+                                        .build())
+                                .build())
+                        .build()
+        );
+    }
+
+    @Bean
+    public RedisCacheManager redisCacheManager(RedisConnectionFactory connectionFactory) {
+        ObjectMapper redisMapper = new ObjectMapper();
+        redisMapper.registerModule(new JavaTimeModule());
+        redisMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+        redisMapper.activateDefaultTyping(
+                BasicPolymorphicTypeValidator.builder()
+                        .allowIfSubType(Object.class)
+                        .build(),
+                ObjectMapper.DefaultTyping.NON_FINAL,
+                JsonTypeInfo.As.PROPERTY
+        );
 
         GenericJackson2JsonRedisSerializer valueSerializer =
-                new GenericJackson2JsonRedisSerializer(redisObjectMapper);
+                new GenericJackson2JsonRedisSerializer(redisMapper);
 
         RedisCacheConfiguration baseConfig = RedisCacheConfiguration.defaultCacheConfig()
                 .serializeKeysWith(
@@ -47,7 +74,6 @@ public class RedisCacheConfig {
                 .disableCachingNullValues()
                 .computePrefixWith(cacheName -> "postgres-ms::v1::" + cacheName + "::");
 
-        // Different TTLs by cache type
         Map<String, RedisCacheConfiguration> cacheConfigs = Map.of(
                 "productById", baseConfig.entryTtl(timeToLive),
                 "productList", baseConfig.entryTtl(timeToLive)
