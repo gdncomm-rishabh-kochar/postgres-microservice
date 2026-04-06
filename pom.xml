@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>com.gdn</groupId>
 	<artifactId>postgres</artifactId>
-	<version>0.0.9-SNAPSHOT</version>
+	<version>0.0.12-SNAPSHOT</version>
 	<name>postgres</name>
 	<description>Demo project for Spring Boot</description>
 	<url/>
@@ -85,6 +85,13 @@
 					</exclusion>
 				</exclusions>
 			</dependency>
+
+		<!-- Tencent Cloud STS SDK for AssumeRole -->
+		<dependency>
+			<groupId>com.tencentcloudapi</groupId>
+			<artifactId>tencentcloud-sdk-java-sts</artifactId>
+			<version>3.1.1239</version>
+		</dependency>
 
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
